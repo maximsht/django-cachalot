@@ -5,6 +5,7 @@ What’s new in django-cachalot?
 - Fix cache invalidation on Django 6.0+ for UPDATE queries with RETURNING
   (e.g. models with GeneratedField on PostgreSQL). Cachalot now patches
   SQLUpdateCompiler.execute_returning_sql in addition to execute_sql.
+- Add support for Django 6.1
 
 2.9.0
 -----
