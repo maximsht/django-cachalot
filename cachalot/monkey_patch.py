@@ -182,8 +182,9 @@ def _patch_atomic():
     def patch_enter(original):
         @wraps(original)
         def inner(self):
-            cachalot_caches.enter_atomic(self.using)
+            # A rejected Django entry has no matching __exit__.
             original(self)
+            cachalot_caches.enter_atomic(self.using)
 
         return inner
 

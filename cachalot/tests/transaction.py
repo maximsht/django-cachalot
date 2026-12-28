@@ -1,3 +1,4 @@
+from cachalot.cache import cachalot_caches
 from cachalot.transaction import AtomicCache
 
 from django.contrib.auth.models import User
@@ -98,6 +99,29 @@ class AtomicTestCase(TestUtilsMixin, FilteredTransactionTestCase):
                 data2 = list(Test.objects.all())
         self.assertListEqual(data1, [])
         self.assertListEqual(data2, [t])
+
+    def test_rejected_durable_atomic_does_not_leave_a_cache_layer(self):
+        cache_layers = cachalot_caches.atomic_caches[connection.alias]
+        self.assertEqual(len(cache_layers), 0)
+        self.addCleanup(cache_layers.clear)
+
+        with transaction.atomic():
+            with self.assertRaisesRegex(RuntimeError, 'A durable atomic block'):
+                with transaction.atomic(durable=True):
+                    self.fail('Django must reject the nested durable block')
+
+            depth_after_rejection = len(cache_layers)
+            with transaction.atomic():
+                Test.objects.create(name='committed')
+            with self.assertRaises(ValueError):
+                with transaction.atomic():
+                    Test.objects.create(name='rolled back')
+                    raise ValueError('Roll back the savepoint')
+
+        self.assertEqual(depth_after_rejection, 1)
+        self.assertEqual(len(cache_layers), 0)
+        self.assertEqual(
+            list(Test.objects.values_list('name', flat=True)), ['committed'])
 
     def test_successful_nested_read_atomic(self):
         with self.assertNumQueries(6):
